@@ -1,0 +1,218 @@
+import { useRef, useCallback, useEffect, useState } from 'react';
+import { Stage, Layer, Line, Circle, Text, Group } from 'react-konva';
+import type Konva from 'konva';
+import { useEditorStore } from '../../store/editorStore';
+import { RoadLayer } from '../Road/RoadLayer';
+import { VehicleLayer } from '../Vehicle/VehicleLayer';
+import { TrajectoryLayer } from '../Trajectory/TrajectoryLayer';
+import { TextLayer } from './TextLayer';
+import { MarkerLayer } from './MarkerLayer';
+import { checkRectCollision, getPointOnPath } from '../../utils/geometry';
+
+export function EditorCanvas() {
+  const stageRef = useRef<Konva.Stage>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const animRef = useRef<number>(0);
+
+  const toolMode = useEditorStore((s) => s.toolMode);
+  const zoom = useEditorStore((s) => s.zoom);
+  const panX = useEditorStore((s) => s.panX);
+  const panY = useEditorStore((s) => s.panY);
+  const setZoom = useEditorStore((s) => s.setZoom);
+  const setSelection = useEditorStore((s) => s.setSelection);
+  const addRoad = useEditorStore((s) => s.addRoad);
+  const addVehicle = useEditorStore((s) => s.addVehicle);
+  const addTrajectory = useEditorStore((s) => s.addTrajectory);
+  const addText = useEditorStore((s) => s.addText);
+  const addMarker = useEditorStore((s) => s.addMarker);
+  const addPathPoint = useEditorStore((s) => s.addPathPoint);
+  const selection = useEditorStore((s) => s.selection);
+  const animationState = useEditorStore((s) => s.animationState);
+  const setAnimationState = useEditorStore((s) => s.setAnimationState);
+  const animationSpeed = useEditorStore((s) => s.animationSpeed);
+  const setAnimationProgress = useEditorStore((s) => s.setAnimationProgress);
+  const addCollision = useEditorStore((s) => s.addCollision);
+  const updateVehicle = useEditorStore((s) => s.updateVehicle);
+
+  const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
+
+  useEffect(() => {
+    const updateSize = () => {
+      if (containerRef.current) {
+        setStageSize({
+          width: containerRef.current.offsetWidth,
+          height: containerRef.current.offsetHeight,
+        });
+      }
+    };
+    updateSize();
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
+
+  // Animation loop
+  useEffect(() => {
+    if (animationState !== 'playing') {
+      cancelAnimationFrame(animRef.current);
+      return;
+    }
+
+    let startTime = 0;
+    const duration = 3000 / animationSpeed;
+
+    const animate = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      setAnimationProgress(t);
+
+      // Move vehicles along their trajectories
+      const state = useEditorStore.getState();
+      for (const traj of state.trajectories) {
+        if (traj.points.length < 2) continue;
+        const pos = getPointOnPath(traj.points, t);
+        updateVehicle(traj.vehicleId, {
+          x: pos.x,
+          y: pos.y,
+          rotation: pos.angle,
+        });
+      }
+
+      // Check collisions
+      const vehs = useEditorStore.getState().vehicles;
+      for (let i = 0; i < vehs.length; i++) {
+        for (let j = i + 1; j < vehs.length; j++) {
+          const a = vehs[i];
+          const b = vehs[j];
+          if (checkRectCollision(
+            a.x, a.y, a.width * a.scale, a.height * a.scale, a.rotation,
+            b.x, b.y, b.width * b.scale, b.height * b.scale, b.rotation,
+          )) {
+            addCollision({
+              vehicleAId: a.id,
+              vehicleBId: b.id,
+              x: (a.x + b.x) / 2,
+              y: (a.y + b.y) / 2,
+              time: t,
+            });
+            setAnimationState('paused');
+            return;
+          }
+        }
+      }
+
+      if (t >= 1) {
+        setAnimationState('finished');
+        return;
+      }
+
+      animRef.current = requestAnimationFrame(animate);
+    };
+
+    animRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animRef.current);
+  }, [animationState, animationSpeed, setAnimationProgress, setAnimationState, updateVehicle, addCollision]);
+
+  const handleWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
+    e.evt.preventDefault();
+    const scaleBy = 1.05;
+    const newZoom = e.evt.deltaY > 0 ? zoom / scaleBy : zoom * scaleBy;
+    setZoom(newZoom);
+  }, [zoom, setZoom]);
+
+  const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    const clickedOnEmpty = e.target === e.target.getStage();
+    if (clickedOnEmpty) {
+      setSelection(null);
+    }
+
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return;
+
+    const x = (pointer.x - panX) / zoom;
+    const y = (pointer.y - panY) / zoom;
+
+    switch (toolMode) {
+      case 'road':
+        addRoad('straight');
+        break;
+      case 'vehicle':
+        addVehicle('car', x, y);
+        break;
+      case 'text':
+        addText(x, y);
+        break;
+      case 'marker':
+        addMarker(x, y);
+        break;
+      case 'trajectory':
+        if (selection?.type === 'trajectory') {
+          addPathPoint(selection.id, { x, y });
+        } else if (selection?.type === 'vehicle') {
+          const tId = addTrajectory(selection.id);
+          setSelection({ type: 'trajectory', id: tId });
+        }
+        break;
+    }
+  }, [toolMode, addRoad, addVehicle, addText, addMarker, addTrajectory, addPathPoint, selection, setSelection, zoom, panX, panY]);
+
+  const collisions = useEditorStore.getState().collisions;
+
+  return (
+    <div ref={containerRef} className="editor-canvas-container">
+      <Stage
+        ref={stageRef}
+        width={stageSize.width}
+        height={stageSize.height}
+        scaleX={zoom}
+        scaleY={zoom}
+        x={panX}
+        y={panY}
+        onWheel={handleWheel}
+        onClick={handleStageClick}
+        onTap={handleStageClick}
+        draggable={toolMode === 'select'}
+      >
+        <Layer>
+          <CanvasGrid width={2000} height={2000} />
+        </Layer>
+
+        <Layer>
+          <RoadLayer />
+          <TrajectoryLayer />
+          <VehicleLayer />
+          <TextLayer />
+          <MarkerLayer />
+
+          {collisions.map((c, idx) => (
+            <Group key={`collision-${idx}`}>
+              <Circle x={c.x} y={c.y} radius={16} fill="rgba(239,68,68,0.3)" stroke="#ef4444" strokeWidth={2} />
+              <Text x={c.x - 4} y={c.y - 6} text="✕" fontSize={14} fill="#ef4444" />
+            </Group>
+          ))}
+        </Layer>
+      </Stage>
+    </div>
+  );
+}
+
+function CanvasGrid({ width, height }: { width: number; height: number }) {
+  const gridSize = 30;
+  const lines: React.ReactNode[] = [];
+
+  for (let i = 0; i <= width / gridSize; i++) {
+    lines.push(
+      <Line key={`v-${i}`} points={[i * gridSize, 0, i * gridSize, height]} stroke="#e5e7eb" strokeWidth={0.5} />
+    );
+  }
+  for (let i = 0; i <= height / gridSize; i++) {
+    lines.push(
+      <Line key={`h-${i}`} points={[0, i * gridSize, width, i * gridSize]} stroke="#e5e7eb" strokeWidth={0.5} />
+    );
+  }
+
+  return <Group>{lines}</Group>;
+}
