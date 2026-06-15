@@ -12,11 +12,14 @@ function TrajectoryPath({ trajectory }: { trajectory: Trajectory }) {
   const isSelected = selection?.id === trajectory.id;
 
   const handleClick = useCallback((e: { cancelBubble: boolean }) => {
+    const state = useEditorStore.getState();
+    if (state.pendingRoadType || state.pendingVehicleType || state.toolMode === 'trajectory') return;
+
     e.cancelBubble = true;
     setSelection({ type: 'trajectory', id: trajectory.id });
   }, [trajectory.id, setSelection]);
 
-  if (trajectory.points.length < 2) return null;
+  if (trajectory.points.length === 0) return null;
 
   const flatPoints: number[] = [];
   for (const p of trajectory.points) {
@@ -27,15 +30,26 @@ function TrajectoryPath({ trajectory }: { trajectory: Trajectory }) {
 
   return (
     <Group onClick={handleClick} onTap={handleClick}>
-      <Line
-        points={flatPoints}
-        stroke={trajectory.color}
-        strokeWidth={trajectory.lineWidth}
-        dash={dashArray}
-        lineCap="round"
-        lineJoin="round"
-        hitStrokeWidth={12}
-      />
+      {trajectory.points.length >= 2 ? (
+        <Line
+          points={flatPoints}
+          stroke={trajectory.color}
+          strokeWidth={trajectory.lineWidth}
+          dash={dashArray}
+          lineCap="round"
+          lineJoin="round"
+          hitStrokeWidth={12}
+        />
+      ) : (
+        <Circle
+          x={trajectory.points[0].x}
+          y={trajectory.points[0].y}
+          radius={5}
+          fill={trajectory.color}
+          stroke="#ffffff"
+          strokeWidth={2}
+        />
+      )}
 
       {trajectory.arrow !== 'none' && trajectory.points.length >= 2 && (() => {
         const first = trajectory.points[0];
@@ -81,7 +95,7 @@ function TrajectoryPath({ trajectory }: { trajectory: Trajectory }) {
         />
       ))}
 
-      {isSelected && (
+      {isSelected && trajectory.points.length >= 2 && (
         <Line
           points={flatPoints}
           stroke="#3b82f6"

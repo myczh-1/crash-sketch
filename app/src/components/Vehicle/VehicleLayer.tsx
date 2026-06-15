@@ -1,8 +1,123 @@
-import { useRef, useCallback, useState } from 'react';
-import { Group, Rect, Circle, Line, Text, RegularPolygon } from 'react-konva';
+import { useRef, useCallback, useEffect, useState } from 'react';
+import { Group, Rect, Circle, Line, Text, RegularPolygon, Image as KonvaImage } from 'react-konva';
 import type Konva from 'konva';
 import { useEditorStore } from '../../store/editorStore';
 import type { Vehicle, VehicleType } from '../../types';
+
+const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+
+const TRAFFIC_SPRITES: Record<VehicleType, string> = {
+  car: assetPath('sprites/traffic/car.png'),
+  suv: assetPath('sprites/traffic/suv.png'),
+  truck: assetPath('sprites/traffic/truck.png'),
+  bus: assetPath('sprites/traffic/bus.png'),
+  construction: assetPath('sprites/traffic/construction.png'),
+  'electric-bike': assetPath('sprites/traffic/electric-bike.png'),
+  motorcycle: assetPath('sprites/traffic/motorcycle.png'),
+  bicycle: assetPath('sprites/traffic/bicycle.png'),
+  pedestrian: assetPath('sprites/traffic/pedestrian.png'),
+  animal: assetPath('sprites/traffic/animal.png'),
+  obstacle: assetPath('sprites/traffic/obstacle.png'),
+};
+
+const spriteCache = new Map<string, HTMLImageElement>();
+
+function useTrafficSprite(src: string) {
+  const [image, setImage] = useState<HTMLImageElement | null>(() => spriteCache.get(src) ?? null);
+
+  useEffect(() => {
+    const cached = spriteCache.get(src);
+    if (cached) {
+      setImage(cached);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => {
+      if (cancelled) return;
+      spriteCache.set(src, img);
+      setImage(img);
+    };
+    img.src = src;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  return image;
+}
+
+function VehicleSprite({ vehicle }: { vehicle: Vehicle }) {
+  const w = vehicle.width * vehicle.scale;
+  const h = vehicle.height * vehicle.scale;
+  const image = useTrafficSprite(TRAFFIC_SPRITES[vehicle.type]);
+
+  if (!image) {
+    return <>{vehicleShape(vehicle.type, w, h, vehicle.color)}</>;
+  }
+
+  return (
+    <>
+      <VehicleColorFill vehicle={vehicle} width={w} height={h} />
+      <KonvaImage
+        image={image}
+        x={-w / 2}
+        y={-h / 2}
+        width={w}
+        height={h}
+        listening={false}
+        perfectDrawEnabled={false}
+      />
+    </>
+  );
+}
+
+function VehicleColorFill({ vehicle, width: w, height: h }: { vehicle: Vehicle; width: number; height: number }) {
+  switch (vehicle.type) {
+    case 'car':
+    case 'suv':
+      return (
+        <Rect
+          x={-w * 0.32}
+          y={-h * 0.43}
+          width={w * 0.64}
+          height={h * 0.86}
+          fill={vehicle.color}
+          cornerRadius={w * 0.22}
+          listening={false}
+        />
+      );
+    case 'truck':
+    case 'construction':
+      return (
+        <Rect
+          x={-w * 0.33}
+          y={-h * 0.42}
+          width={w * 0.66}
+          height={h * 0.84}
+          fill={vehicle.color}
+          cornerRadius={w * 0.08}
+          listening={false}
+        />
+      );
+    case 'bus':
+      return (
+        <Rect
+          x={-w * 0.34}
+          y={-h * 0.43}
+          width={w * 0.68}
+          height={h * 0.86}
+          fill={vehicle.color}
+          cornerRadius={w * 0.12}
+          listening={false}
+        />
+      );
+    default:
+      return null;
+  }
+}
 
 /* ── Vehicle shapes — each type is visually distinct ── */
 
@@ -231,12 +346,14 @@ function RotationHandle({ vehicle }: { vehicle: Vehicle }) {
   const handleDist = Math.max(vehicle.width, vehicle.height) * vehicle.scale / 2 + 22;
 
   const handleDragMove = useCallback((e: Konva.KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true;
     const stage = e.target.getStage();
     if (!stage) return;
     const pointer = stage.getPointerPosition();
     if (!pointer) return;
-    const dx = pointer.x - vehicle.x;
-    const dy = pointer.y - vehicle.y;
+    const stagePoint = stage.getAbsoluteTransform().copy().invert().point(pointer);
+    const dx = stagePoint.x - vehicle.x;
+    const dy = stagePoint.y - vehicle.y;
     const angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
     updateVehicle(vehicle.id, { rotation: ((angle % 360) + 360) % 360 });
   }, [vehicle.id, vehicle.x, vehicle.y, updateVehicle]);
@@ -245,12 +362,12 @@ function RotationHandle({ vehicle }: { vehicle: Vehicle }) {
     <Group>
       <Line points={[0, 0, 0, -handleDist]} stroke="#3b82f6" strokeWidth={1.5} dash={[4, 3]} listening={false} />
       <Circle
-        x={0} y={-handleDist} radius={8}
+        x={0} y={-handleDist} radius={10}
         fill={dragging ? '#2563eb' : '#3b82f6'} stroke="#ffffff" strokeWidth={2}
         draggable
-        onDragStart={() => setDragging(true)}
+        onDragStart={(e) => { e.cancelBubble = true; setDragging(true); }}
         onDragMove={handleDragMove}
-        onDragEnd={(e) => { setDragging(false); handleDragMove(e); }}
+        onDragEnd={(e) => { e.cancelBubble = true; setDragging(false); handleDragMove(e); }}
       />
       <Text text="↻" fontSize={9} fill="#fff" x={-4} y={-handleDist - 5} listening={false} />
     </Group>
@@ -263,21 +380,31 @@ function VehicleItem({ vehicle }: { vehicle: Vehicle }) {
   const selection = useEditorStore((s) => s.selection);
   const setSelection = useEditorStore((s) => s.setSelection);
   const updateVehicle = useEditorStore((s) => s.updateVehicle);
+  const addTrajectory = useEditorStore((s) => s.addTrajectory);
+  const trajectories = useEditorStore((s) => s.trajectories);
   const toolMode = useEditorStore((s) => s.toolMode);
   const isSelected = selection?.id === vehicle.id;
   const nodeRef = useRef<Konva.Group>(null);
 
   const handleDragEnd = useCallback((e: Konva.KonvaEventObject<DragEvent>) => {
+    if (e.target !== nodeRef.current) return;
     updateVehicle(vehicle.id, { x: e.target.x(), y: e.target.y() });
   }, [vehicle.id, updateVehicle]);
 
   const handleClick = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-    e.cancelBubble = true;
-    if (toolMode === 'trajectory') return;
-    setSelection({ type: 'vehicle', id: vehicle.id });
-  }, [vehicle.id, setSelection, toolMode]);
+    const state = useEditorStore.getState();
+    if (state.pendingRoadType || state.pendingVehicleType) return;
+    if (toolMode === 'trajectory' && selection?.type === 'trajectory') return;
 
-  const shapes = vehicleShape(vehicle.type, vehicle.width * vehicle.scale, vehicle.height * vehicle.scale, vehicle.color);
+    e.cancelBubble = true;
+    if (toolMode === 'trajectory') {
+      const existing = trajectories.find((t) => t.vehicleId === vehicle.id);
+      const id = existing?.id ?? addTrajectory(vehicle.id);
+      setSelection({ type: 'trajectory', id });
+      return;
+    }
+    setSelection({ type: 'vehicle', id: vehicle.id });
+  }, [addTrajectory, trajectories, selection?.type, vehicle.id, setSelection, toolMode]);
 
   return (
     <Group
@@ -299,7 +426,14 @@ function VehicleItem({ vehicle }: { vehicle: Vehicle }) {
           stroke="#3b82f6" strokeWidth={2} dash={[5, 3]} cornerRadius={4}
         />
       )}
-      {shapes}
+      <Rect
+        x={-vehicle.width * vehicle.scale / 2}
+        y={-vehicle.height * vehicle.scale / 2}
+        width={vehicle.width * vehicle.scale}
+        height={vehicle.height * vehicle.scale}
+        fill="rgba(0,0,0,0.01)"
+      />
+      <VehicleSprite vehicle={vehicle} />
       <Text
         text={vehicle.label}
         fontSize={10} fill="#ffffff" fontStyle="bold" align="center"

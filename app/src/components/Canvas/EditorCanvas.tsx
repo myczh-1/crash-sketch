@@ -112,7 +112,8 @@ export function EditorCanvas() {
       for (const traj of state.trajectories) {
         if (traj.points.length < 2) continue;
         const pos = getPointOnPath(traj.points, t);
-        updateVehicle(traj.vehicleId, { x: pos.x, y: pos.y, rotation: pos.angle });
+        const rotation = (traj.motion ?? 'forward') === 'reverse' ? (pos.angle + 180) % 360 : pos.angle;
+        updateVehicle(traj.vehicleId, { x: pos.x, y: pos.y, rotation });
       }
 
       const vehs = useEditorStore.getState().vehicles;
@@ -181,25 +182,26 @@ export function EditorCanvas() {
       return;
     }
 
-    if (clickedOnEmpty) {
-      setSelection(null);
-    }
-
     switch (toolMode) {
       case 'text':
         addText(x, y);
-        break;
+        return;
       case 'marker':
         addMarker(x, y);
-        break;
+        return;
       case 'trajectory':
         if (selection?.type === 'trajectory') {
           addPathPoint(selection.id, { x, y });
+          setSelection({ type: 'trajectory', id: selection.id });
         } else if (selection?.type === 'vehicle') {
           const tId = addTrajectory(selection.id);
           setSelection({ type: 'trajectory', id: tId });
         }
-        break;
+        return;
+    }
+
+    if (clickedOnEmpty) {
+      setSelection(null);
     }
   }, [toolMode, addRoad, addVehicle, addText, addMarker, addTrajectory, addPathPoint, selection, setSelection, zoom, panX, panY]);
 
@@ -210,7 +212,7 @@ export function EditorCanvas() {
     <div ref={containerRef} className="editor-canvas-container">
       {isPlacing && (
         <div className="placement-hint">
-          点击画布放置{pendingRoadType ? '道路' : '车辆'}，按 Esc 取消
+          点击画布放置{pendingRoadType ? '道路' : '交通工具'}，按 Esc 取消
         </div>
       )}
       <Stage

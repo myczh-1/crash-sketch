@@ -40,6 +40,9 @@ function MarkerItem({ marker }: { marker: MarkerElement }) {
   const isSelected = selection?.id === marker.id;
 
   const handleClick = useCallback((e: { cancelBubble: boolean }) => {
+    const state = useEditorStore.getState();
+    if (state.pendingRoadType || state.pendingVehicleType || state.toolMode === 'trajectory') return;
+
     e.cancelBubble = true;
     setSelection({ type: 'marker', id: marker.id });
   }, [marker.id, setSelection]);

@@ -21,6 +21,9 @@ function EditableText({ element }: { element: TextElement }) {
   }, [isSelected]);
 
   const handleClick = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    const state = useEditorStore.getState();
+    if (state.pendingRoadType || state.pendingVehicleType || state.toolMode === 'trajectory') return;
+
     e.cancelBubble = true;
     setSelection({ type: 'text', id: element.id });
   }, [element.id, setSelection]);

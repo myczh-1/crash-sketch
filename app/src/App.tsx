@@ -31,7 +31,6 @@ function App() {
     <div className="app">
       <header className="top-bar">
         <div className="logo">
-          <span className="logo-icon">💥</span>
           <span className="logo-text">CrashSketch</span>
           <span className="logo-sub">事故示意图工具</span>
         </div>

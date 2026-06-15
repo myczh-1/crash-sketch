@@ -139,19 +139,19 @@ export function ExportPanel() {
   return (
     <div className="export-panel">
       <button className="btn btn-primary" onClick={handleExportPNG}>
-        📸 导出 PNG
+        导出 PNG
       </button>
       <button className="btn btn-secondary" onClick={handleExportSVG}>
-        🖼 导出 SVG
+        导出 SVG
       </button>
       <button className="btn btn-secondary" onClick={handleSaveJSON}>
-        💾 保存工程
+        保存工程
       </button>
       <button className="btn btn-secondary" onClick={handleLoadJSON}>
-        📂 打开工程
+        打开工程
       </button>
       <button className="btn btn-danger" onClick={handleNewProject}>
-        🗑 新建
+        新建
       </button>
       <input
         ref={fileInputRef}

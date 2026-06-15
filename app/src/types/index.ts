@@ -7,6 +7,8 @@ export type DividerType =
   | 'single-yellow' | 'double-yellow'
   | 'green-belt' | 'guardrail';
 export type EdgeType = 'none' | 'bike-lane' | 'fence' | 'sidewalk';
+export type RoadSurface = 'asphalt' | 'dirt';
+export type RoadEdgeSign = 'none' | 'yield';
 
 export interface RoadConfig {
   id: string;
@@ -19,6 +21,9 @@ export interface RoadConfig {
   divider: DividerType;
   leftEdge: EdgeType;       // left/top edge of road
   rightEdge: EdgeType;      // right/bottom edge of road
+  surface: RoadSurface;
+  hasTrafficLights: boolean;
+  edgeSign: RoadEdgeSign;
   length: number;
 }
 
@@ -53,6 +58,7 @@ export interface PathPoint {
 
 export type PathStyle = 'solid' | 'dashed';
 export type ArrowType = 'none' | 'single' | 'double';
+export type MotionDirection = 'forward' | 'reverse';
 
 export interface Trajectory {
   id: string;
@@ -60,6 +66,7 @@ export interface Trajectory {
   points: PathPoint[];
   style: PathStyle;
   arrow: ArrowType;
+  motion: MotionDirection;
   lineWidth: number;
   color: string;
 }

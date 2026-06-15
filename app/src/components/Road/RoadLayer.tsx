@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Group, Rect, Line, Circle } from 'react-konva';
+import { Group, Rect, Line, Circle, RegularPolygon, Text } from 'react-konva';
 import type Konva from 'konva';
 import { useEditorStore } from '../../store/editorStore';
 import type { RoadConfig, DividerType, EdgeType } from '../../types';
@@ -23,6 +23,101 @@ function edgeColor(e: EdgeType): string {
   return 'transparent';
 }
 
+function roadFill(road: RoadConfig): string {
+  return road.surface === 'dirt' ? '#caa26f' : '#e5e7eb';
+}
+
+function roadCenterFill(road: RoadConfig): string {
+  return road.surface === 'dirt' ? '#b98d58' : '#d1d5db';
+}
+
+function roadLaneColor(road: RoadConfig): string {
+  return road.surface === 'dirt' ? 'rgba(255,255,255,0.45)' : '#ffffff';
+}
+
+function DirtTexture({ x, y, width, height, horizontal = false }: {
+  x: number; y: number; width: number; height: number; horizontal?: boolean;
+}) {
+  const nodes: React.ReactNode[] = [];
+  const count = Math.max(4, Math.floor((horizontal ? width : height) / 42));
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const jitter = i % 2 === 0 ? -4 : 5;
+    if (horizontal) {
+      const sx = x + width * t;
+      nodes.push(<Line key={i} points={[sx - 14, y + height * 0.38 + jitter, sx + 14, y + height * 0.55 - jitter]} stroke="rgba(90,62,38,0.18)" strokeWidth={2} lineCap="round" />);
+    } else {
+      const sy = y + height * t;
+      nodes.push(<Line key={i} points={[x + width * 0.38 + jitter, sy - 14, x + width * 0.55 - jitter, sy + 14]} stroke="rgba(90,62,38,0.18)" strokeWidth={2} lineCap="round" />);
+    }
+  }
+  return <>{nodes}</>;
+}
+
+function TrafficLight({ x, y, rotation = 0 }: { x: number; y: number; rotation?: number }) {
+  return (
+    <Group x={x} y={y} rotation={rotation}>
+      <Rect x={-5} y={-15} width={10} height={30} fill="#1f2937" stroke="#0f172a" strokeWidth={1} cornerRadius={3} />
+      <Circle x={0} y={-9} radius={3.2} fill="#ef4444" />
+      <Circle x={0} y={0} radius={3.2} fill="#f59e0b" />
+      <Circle x={0} y={9} radius={3.2} fill="#22c55e" />
+      <Line points={[0, 15, 0, 25]} stroke="#475569" strokeWidth={2} />
+    </Group>
+  );
+}
+
+function YieldSign({ x, y, rotation = 0 }: { x: number; y: number; rotation?: number }) {
+  return (
+    <Group x={x} y={y} rotation={rotation}>
+      <RegularPolygon sides={3} radius={15} rotation={180} fill="#ffffff" stroke="#ef4444" strokeWidth={3} />
+      <Text text="让" fontSize={13} fontStyle="bold" fill="#ef4444" x={-7} y={-7} width={14} align="center" listening={false} />
+      <Line points={[0, 15, 0, 26]} stroke="#64748b" strokeWidth={2} />
+    </Group>
+  );
+}
+
+function RoadFurniture({ road, width, length }: { road: RoadConfig; width: number; length: number }) {
+  const halfW = width / 2;
+  const halfL = length / 2;
+  const nodes: React.ReactNode[] = [];
+
+  if (road.hasTrafficLights) {
+    nodes.push(
+      <TrafficLight key="tl-a" x={-halfW - 18} y={-halfL + 28} />,
+      <TrafficLight key="tl-b" x={halfW + 18} y={halfL - 28} rotation={180} />,
+    );
+  }
+
+  if (road.edgeSign === 'yield') {
+    nodes.push(
+      <YieldSign key="ys-a" x={-halfW - 24} y={-halfL + 58} />,
+      <YieldSign key="ys-b" x={halfW + 24} y={halfL - 58} rotation={180} />,
+    );
+  }
+
+  return <>{nodes}</>;
+}
+
+function IntersectionFurniture({ road, halfHW, halfVW }: { road: RoadConfig; halfHW: number; halfVW: number }) {
+  const nodes: React.ReactNode[] = [];
+  if (road.hasTrafficLights) {
+    nodes.push(
+      <TrafficLight key="tl-nw" x={-halfHW - 18} y={-halfVW - 18} />,
+      <TrafficLight key="tl-ne" x={halfHW + 18} y={-halfVW - 18} rotation={90} />,
+      <TrafficLight key="tl-se" x={halfHW + 18} y={halfVW + 18} rotation={180} />,
+      <TrafficLight key="tl-sw" x={-halfHW - 18} y={halfVW + 18} rotation={270} />,
+    );
+  }
+  if (road.edgeSign === 'yield') {
+    nodes.push(
+      <YieldSign key="ys-nw" x={-halfHW - 28} y={-halfVW - 28} />,
+      <YieldSign key="ys-ne" x={halfHW + 28} y={-halfVW - 28} rotation={90} />,
+      <YieldSign key="ys-se" x={halfHW + 28} y={halfVW + 28} rotation={180} />,
+      <YieldSign key="ys-sw" x={-halfHW - 28} y={halfVW + 28} rotation={270} />,
+    );
+  }
+  return <>{nodes}</>;
+}
 
 /** Vertical center divider from y0 to y0+length */
 function VDivider({ divider, y0, length }: { divider: DividerType; y0: number; length: number }) {
@@ -56,46 +151,16 @@ function HDivider({ divider, x0, length }: { divider: DividerType; x0: number; l
   );
 }
 
-function dashedLane(x: number, y0: number, y1: number, key: string) {
-  return <Line key={key} points={[x, y0, x, y1]} stroke="#ffffff" strokeWidth={1} dash={[10, 8]} />;
+function laneLine(x: number, y0: number, y1: number, key: string, road: RoadConfig) {
+  return <Line key={key} points={[x, y0, x, y1]} stroke={roadLaneColor(road)} strokeWidth={1} dash={road.surface === 'dirt' ? [14, 10] : [10, 8]} />;
 }
 
-function dashedLaneH(y: number, x0: number, x1: number, key: string) {
-  return <Line key={key} points={[x0, y, x1, y]} stroke="#ffffff" strokeWidth={1} dash={[10, 8]} />;
+function laneLineH(y: number, x0: number, x1: number, key: string, road: RoadConfig) {
+  return <Line key={key} points={[x0, y, x1, y]} stroke={roadLaneColor(road)} strokeWidth={1} dash={road.surface === 'dirt' ? [14, 10] : [10, 8]} />;
 }
 
 function stopLine(x0: number, x1: number, y: number, key: string) {
   return <Line key={key} points={[x0, y, x1, y]} stroke="#ffffff" strokeWidth={3} />;
-}
-
-function dirArrows(x: number, y0: number, y1: number, direction: 'up' | 'down', key: string) {
-  const nodes: React.ReactNode[] = [];
-  const range = y1 - y0;
-  for (let r = -1; r <= 1; r++) {
-    const ay = y0 + range / 2 + r * (range / 3);
-    const dy = direction === 'up' ? -1 : 1;
-    nodes.push(
-      <Line key={`${key}-${r}`}
-        points={[x, ay + 10 * dy, x, ay - 10 * dy, x - 5, ay - 4 * dy, x, ay - 10 * dy, x + 5, ay - 4 * dy]}
-        stroke="#9ca3af" strokeWidth={1.5} />
-    );
-  }
-  return nodes;
-}
-
-function dirArrowsH(y: number, x0: number, x1: number, direction: 'left' | 'right', key: string) {
-  const nodes: React.ReactNode[] = [];
-  const range = x1 - x0;
-  for (let r = -1; r <= 1; r++) {
-    const ax = x0 + range / 2 + r * (range / 3);
-    const dx = direction === 'right' ? 1 : -1;
-    nodes.push(
-      <Line key={`${key}-${r}`}
-        points={[ax - 10 * dx, y, ax + 10 * dx, y, ax + 4 * dx, y - 5, ax + 10 * dx, y, ax + 4 * dx, y + 5]}
-        stroke="#9ca3af" strokeWidth={1.5} />
-    );
-  }
-  return nodes;
 }
 
 /** Edge strip: vertical (for straight road) */
@@ -111,12 +176,6 @@ function VEdge({ edge, x, y0, length, side }: { edge: EdgeType; x: number; y0: n
       nodes.push(<Line key={`fp-${i}`} points={[x + offset, y0 + i, x + offset + EDGE_W, y0 + i]} stroke="#78716c" strokeWidth={1} />);
     }
     nodes.push(<Line key="rail" points={[x + offset + EDGE_W / 2, y0, x + offset + EDGE_W / 2, y0 + length]} stroke="#78716c" strokeWidth={2} />);
-  }
-  if (edge === 'bike-lane') {
-    const cx = x + offset + EDGE_W / 2;
-    for (let i = 0; i < length; i += 40) {
-      nodes.push(<Line key={`bl-${i}`} points={[cx - 4, y0 + i + 10, cx, y0 + i, cx + 4, y0 + i + 10]} stroke="#16a34a" strokeWidth={1.5} />);
-    }
   }
   if (edge === 'sidewalk') {
     const cx = x + offset + EDGE_W / 2;
@@ -140,12 +199,6 @@ function HEdge({ edge, y, x0, length, side }: { edge: EdgeType; y: number; x0: n
     }
     nodes.push(<Line key="rail" points={[x0, y + offset + EDGE_W / 2, x0 + length, y + offset + EDGE_W / 2]} stroke="#78716c" strokeWidth={2} />);
   }
-  if (edge === 'bike-lane') {
-    const cy = y + offset + EDGE_W / 2;
-    for (let i = 0; i < length; i += 40) {
-      nodes.push(<Line key={`bl-${i}`} points={[x0 + i, cy - 4, x0 + i + 10, cy, x0 + i, cy + 4]} stroke="#16a34a" strokeWidth={1.5} />);
-    }
-  }
   if (edge === 'sidewalk') {
     const cy = y + offset + EDGE_W / 2;
     for (let i = 0; i < length; i += 15) {
@@ -167,31 +220,24 @@ function StraightRoad({ road, selected }: { road: RoadConfig; selected: boolean 
   const nodes: React.ReactNode[] = [
     <Rect key="bg" x={-halfW - (road.leftEdge !== 'none' ? EDGE_W : 0)} y={-halfL}
       width={w + edgeW + (road.rightEdge !== 'none' ? EDGE_W : 0)} height={road.length}
-      fill="#e5e7eb" stroke={selected ? '#3b82f6' : '#9ca3af'} strokeWidth={selected ? 3 : 1} cornerRadius={2} />,
-    <Line key="el" points={[-halfW, -halfL, -halfW, halfL]} stroke="#fff" strokeWidth={2} />,
-    <Line key="er" points={[halfW, -halfL, halfW, halfL]} stroke="#fff" strokeWidth={2} />,
+      fill={roadFill(road)} stroke={selected ? '#3b82f6' : '#9ca3af'} strokeWidth={selected ? 3 : 1} cornerRadius={2} />,
+    road.surface === 'dirt' && <DirtTexture key="texture" x={-halfW} y={-halfL} width={w} height={road.length} />,
+    <Line key="el" points={[-halfW, -halfL, -halfW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="er" points={[halfW, -halfL, halfW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
   ];
 
   for (let i = 1; i < total; i++) {
     if (i === road.laneCount) continue;
     const lx = -halfW + i * LANE_W;
-    nodes.push(dashedLane(lx, -halfL, halfL, `ld-${i}`));
+    nodes.push(laneLine(lx, -halfL, halfL, `ld-${i}`, road));
   }
 
   nodes.push(<VDivider key="cd" divider={road.divider} y0={-halfL} length={road.length} />);
 
-  for (let a = 0; a < road.laneCount; a++) {
-    const ax = -halfW + a * LANE_W + LANE_W / 2;
-    nodes.push(...dirArrows(ax, -halfL, halfL, 'down', `al-${a}`));
-  }
-  for (let a = 0; a < road.laneCount; a++) {
-    const ax = a * LANE_W + LANE_W / 2;
-    nodes.push(...dirArrows(ax, -halfL, halfL, 'up', `ar-${a}`));
-  }
-
   // Edges
   nodes.push(<VEdge key="edge-l" edge={road.leftEdge} x={-halfW} y0={-halfL} length={road.length} side="left" />);
   nodes.push(<VEdge key="edge-r" edge={road.rightEdge} x={halfW} y0={-halfL} length={road.length} side="right" />);
+  nodes.push(<RoadFurniture key="furniture" road={road} width={w} length={road.length} />);
 
   return <>{nodes}</>;
 }
@@ -215,42 +261,44 @@ function CrossRoad({ road, selected }: { road: RoadConfig; selected: boolean }) 
   // Background — horizontal road
   nodes.push(
     <Rect key="h" x={-halfL} y={-halfVW} width={road.length} height={vW}
-      fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
+      fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
     // Vertical road
     <Rect key="v" x={-halfHW} y={-halfL} width={hW} height={road.length}
-      fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
+      fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
     // Center intersection block
-    <Rect key="cx" x={-halfHW} y={-halfVW} width={hW} height={vW} fill="#d1d5db" />,
+    <Rect key="cx" x={-halfHW} y={-halfVW} width={hW} height={vW} fill={roadCenterFill(road)} />,
+    road.surface === 'dirt' && <DirtTexture key="texture-h" x={-halfL} y={-halfVW} width={road.length} height={vW} horizontal />,
+    road.surface === 'dirt' && <DirtTexture key="texture-v" x={-halfHW} y={-halfL} width={hW} height={road.length} />,
   );
 
   // Edge lines — horizontal arms
   nodes.push(
-    <Line key="h-et" points={[-halfL, -halfVW, -halfHW, -halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="h-eb" points={[-halfL, halfVW, -halfHW, halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="h2-et" points={[halfHW, -halfVW, halfL, -halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="h2-eb" points={[halfHW, halfVW, halfL, halfVW]} stroke="#fff" strokeWidth={2} />,
+    <Line key="h-et" points={[-halfL, -halfVW, -halfHW, -halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="h-eb" points={[-halfL, halfVW, -halfHW, halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="h2-et" points={[halfHW, -halfVW, halfL, -halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="h2-eb" points={[halfHW, halfVW, halfL, halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
   );
   // Edge lines — vertical arms
   nodes.push(
-    <Line key="v-el" points={[-halfHW, -halfL, -halfHW, -halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="v-er" points={[halfHW, -halfL, halfHW, -halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="v2-el" points={[-halfHW, halfVW, -halfHW, halfL]} stroke="#fff" strokeWidth={2} />,
-    <Line key="v2-er" points={[halfHW, halfVW, halfHW, halfL]} stroke="#fff" strokeWidth={2} />,
+    <Line key="v-el" points={[-halfHW, -halfL, -halfHW, -halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="v-er" points={[halfHW, -halfL, halfHW, -halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="v2-el" points={[-halfHW, halfVW, -halfHW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="v2-er" points={[halfHW, halfVW, halfHW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
   );
 
   // Lane dashes — horizontal arms (uses hLanes)
   for (let i = 1; i < hTotal; i++) {
     if (i === hLanes) continue;
     const ly = -halfVW + i * LANE_W;
-    nodes.push(dashedLaneH(ly, -halfL, -halfHW, `hl-${i}`));
-    nodes.push(dashedLaneH(ly, halfHW, halfL, `hr-${i}`));
+    nodes.push(laneLineH(ly, -halfL, -halfHW, `hl-${i}`, road));
+    nodes.push(laneLineH(ly, halfHW, halfL, `hr-${i}`, road));
   }
   // Lane dashes — vertical arms (uses vLanes)
   for (let i = 1; i < vTotal; i++) {
     if (i === vLanes) continue;
     const lx = -halfHW + i * LANE_W;
-    nodes.push(<Line key={`vt-${i}`} points={[lx, -halfL, lx, -halfVW]} stroke="#fff" strokeWidth={1} dash={[10, 8]} />);
-    nodes.push(<Line key={`vb-${i}`} points={[lx, halfVW, lx, halfL]} stroke="#fff" strokeWidth={1} dash={[10, 8]} />);
+    nodes.push(laneLine(lx, -halfL, -halfVW, `vt-${i}`, road));
+    nodes.push(laneLine(lx, halfVW, halfL, `vb-${i}`, road));
   }
 
   // Center dividers — horizontal arms
@@ -263,21 +311,15 @@ function CrossRoad({ road, selected }: { road: RoadConfig; selected: boolean }) 
   // Stop lines
   nodes.push(stopLine(-halfHW, halfHW, -halfVW, 'sl-t'));
   nodes.push(stopLine(-halfHW, halfHW, halfVW, 'sl-b'));
-  nodes.push(<Line key="sl-l" points={[-halfHW, -halfVW, -halfHW, halfVW]} stroke="#fff" strokeWidth={3} />);
-  nodes.push(<Line key="sl-r" points={[halfHW, -halfVW, halfHW, halfVW]} stroke="#fff" strokeWidth={3} />);
-
-  // Direction arrows — horizontal arms
-  for (let a = 0; a < hLanes; a++) {
-    const ay = -halfVW + a * LANE_W + LANE_W / 2;
-    nodes.push(...dirArrowsH(ay, -halfL, -halfHW, 'left', `hal-${a}`));
-    nodes.push(...dirArrowsH(ay, halfHW, halfL, 'right', `har-${a}`));
-  }
+  nodes.push(<Line key="sl-l" points={[-halfHW, -halfVW, -halfHW, halfVW]} stroke={roadLaneColor(road)} strokeWidth={3} />);
+  nodes.push(<Line key="sl-r" points={[halfHW, -halfVW, halfHW, halfVW]} stroke={roadLaneColor(road)} strokeWidth={3} />);
 
   // Edges
   nodes.push(<HEdge key="edge-t" edge={road.leftEdge} y={-halfVW} x0={-halfL} length={road.length} side="top" />);
   nodes.push(<HEdge key="edge-b" edge={road.rightEdge} y={halfVW} x0={-halfL} length={road.length} side="bottom" />);
   nodes.push(<VEdge key="edge-l" edge={road.leftEdge} x={-halfHW} y0={-halfL} length={road.length} side="left" />);
   nodes.push(<VEdge key="edge-r" edge={road.rightEdge} x={halfHW} y0={-halfL} length={road.length} side="right" />);
+  nodes.push(<IntersectionFurniture key="furniture" road={road} halfHW={halfHW} halfVW={halfVW} />);
 
   return <>{nodes}</>;
 }
@@ -300,37 +342,39 @@ function TJunctionRoad({ road, selected }: { road: RoadConfig; selected: boolean
 
   nodes.push(
     <Rect key="main" x={-halfL} y={-halfVW} width={road.length} height={vW}
-      fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
+      fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
     <Rect key="branch" x={-halfHW} y={0} width={hW} height={halfL}
-      fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
-    <Rect key="cx" x={-halfHW} y={-halfVW} width={hW} height={vW} fill="#d1d5db" />,
+      fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
+    <Rect key="cx" x={-halfHW} y={-halfVW} width={hW} height={vW} fill={roadCenterFill(road)} />,
+    road.surface === 'dirt' && <DirtTexture key="texture-main" x={-halfL} y={-halfVW} width={road.length} height={vW} horizontal />,
+    road.surface === 'dirt' && <DirtTexture key="texture-branch" x={-halfHW} y={0} width={hW} height={halfL} />,
   );
 
   // Edge lines — main road
   nodes.push(
-    <Line key="m-et" points={[-halfL, -halfVW, -halfHW, -halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="m-eb" points={[-halfL, halfVW, -halfHW, halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="m2-et" points={[halfHW, -halfVW, halfL, -halfVW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="m2-eb" points={[halfHW, halfVW, halfL, halfVW]} stroke="#fff" strokeWidth={2} />,
+    <Line key="m-et" points={[-halfL, -halfVW, -halfHW, -halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="m-eb" points={[-halfL, halfVW, -halfHW, halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="m2-et" points={[halfHW, -halfVW, halfL, -halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="m2-eb" points={[halfHW, halfVW, halfL, halfVW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
   );
   // Edge lines — branch
   nodes.push(
-    <Line key="b-el" points={[-halfHW, halfVW, -halfHW, halfL]} stroke="#fff" strokeWidth={2} />,
-    <Line key="b-er" points={[halfHW, halfVW, halfHW, halfL]} stroke="#fff" strokeWidth={2} />,
+    <Line key="b-el" points={[-halfHW, halfVW, -halfHW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="b-er" points={[halfHW, halfVW, halfHW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
   );
 
   // Lane dashes — main road (hLanes)
   for (let i = 1; i < hTotal; i++) {
     if (i === hLanes) continue;
     const ly = -halfVW + i * LANE_W;
-    nodes.push(dashedLaneH(ly, -halfL, -halfHW, `ml-${i}`));
-    nodes.push(dashedLaneH(ly, halfHW, halfL, `mr-${i}`));
+    nodes.push(laneLineH(ly, -halfL, -halfHW, `ml-${i}`, road));
+    nodes.push(laneLineH(ly, halfHW, halfL, `mr-${i}`, road));
   }
   // Lane dashes — branch (vLanes)
   for (let i = 1; i < vTotal; i++) {
     if (i === vLanes) continue;
     const lx = -halfHW + i * LANE_W;
-    nodes.push(<Line key={`bl-${i}`} points={[lx, halfVW, lx, halfL]} stroke="#fff" strokeWidth={1} dash={[10, 8]} />);
+    nodes.push(laneLine(lx, halfVW, halfL, `bl-${i}`, road));
   }
 
   // Center dividers
@@ -341,16 +385,10 @@ function TJunctionRoad({ road, selected }: { road: RoadConfig; selected: boolean
   // Stop line
   nodes.push(stopLine(-halfHW, halfHW, halfVW, 'sl-branch'));
 
-  // Direction arrows — main road
-  for (let a = 0; a < hLanes; a++) {
-    const ay = -halfVW + a * LANE_W + LANE_W / 2;
-    nodes.push(...dirArrowsH(ay, -halfL, -halfHW, 'left', `mal-${a}`));
-    nodes.push(...dirArrowsH(ay, halfHW, halfL, 'right', `mar-${a}`));
-  }
-
   // Edges
   nodes.push(<HEdge key="edge-t" edge={road.leftEdge} y={-halfVW} x0={-halfL} length={road.length} side="top" />);
   nodes.push(<HEdge key="edge-b" edge={road.rightEdge} y={halfVW} x0={-halfL} length={road.length} side="bottom" />);
+  nodes.push(<IntersectionFurniture key="furniture" road={road} halfHW={halfHW} halfVW={halfVW} />);
 
   return <>{nodes}</>;
 }
@@ -379,9 +417,10 @@ function RoundaboutRoad({ road, selected }: { road: RoadConfig; selected: boolea
   for (const arm of arms) {
     nodes.push(
       <Group key={`arm-${arm.label}`} rotation={arm.rotation}>
-        <Rect x={-halfW / 2} y={-outerR - armLen} width={halfW} height={armLen} fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />
-        <Line key="ale" points={[-halfW / 2, -outerR - armLen, -halfW / 2, -outerR]} stroke="#fff" strokeWidth={2} />
-        <Line key="are" points={[halfW / 2, -outerR - armLen, halfW / 2, -outerR]} stroke="#fff" strokeWidth={2} />
+        <Rect x={-halfW / 2} y={-outerR - armLen} width={halfW} height={armLen} fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />
+        {road.surface === 'dirt' && <DirtTexture x={-halfW / 2} y={-outerR - armLen} width={halfW} height={armLen} />}
+        <Line key="ale" points={[-halfW / 2, -outerR - armLen, -halfW / 2, -outerR]} stroke={roadLaneColor(road)} strokeWidth={2} />
+        <Line key="are" points={[halfW / 2, -outerR - armLen, halfW / 2, -outerR]} stroke={roadLaneColor(road)} strokeWidth={2} />
         {road.divider !== 'none' && road.divider !== 'white-dashed' && (
           <Line key="adiv" points={[0, -outerR - armLen, 0, -outerR]}
             stroke={dividerColor(road.divider)} strokeWidth={2} />
@@ -390,9 +429,9 @@ function RoundaboutRoad({ road, selected }: { road: RoadConfig; selected: boolea
     );
   }
 
-  nodes.push(<Circle key="outer" x={0} y={0} radius={outerR} fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} />);
+  nodes.push(<Circle key="outer" x={0} y={0} radius={outerR} fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} />);
   nodes.push(<Circle key="inner" x={0} y={0} radius={innerR} fill="#86efac" stroke="#22c55e" strokeWidth={2} />);
-  nodes.push(<Circle key="lane-ring" x={0} y={0} radius={(outerR + innerR) / 2} fill="transparent" stroke="#ffffff" strokeWidth={1} dash={[10, 8]} />);
+  nodes.push(<Circle key="lane-ring" x={0} y={0} radius={(outerR + innerR) / 2} fill="transparent" stroke={roadLaneColor(road)} strokeWidth={1} dash={[10, 8]} />);
 
   for (let a = 0; a < 4; a++) {
     const angle = a * 90 + 45;
@@ -406,6 +445,8 @@ function RoundaboutRoad({ road, selected }: { road: RoadConfig; selected: boolea
         stroke="#9ca3af" strokeWidth={1.5} />
     );
   }
+
+  nodes.push(<IntersectionFurniture key="furniture" road={road} halfHW={outerR} halfVW={outerR} />);
 
   return <>{nodes}</>;
 }
@@ -424,21 +465,24 @@ function CurveRoad({ road, selected }: { road: RoadConfig; selected: boolean }) 
 
   nodes.push(
     <Rect key="h" x={-halfL} y={-halfW} width={halfL + bendX} height={w}
-      fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
+      fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
     <Rect key="v" x={bendX - halfW} y={-halfW} width={w} height={halfL + halfW}
-      fill="#e5e7eb" stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
-    <Rect key="corner" x={bendX - halfW} y={-halfW} width={w} height={w} fill="#d1d5db" />,
+      fill={roadFill(road)} stroke={bgStroke} strokeWidth={bgStrokeW} cornerRadius={2} />,
+    <Rect key="corner" x={bendX - halfW} y={-halfW} width={w} height={w} fill={roadCenterFill(road)} />,
+    road.surface === 'dirt' && <DirtTexture key="texture-h" x={-halfL} y={-halfW} width={halfL + bendX} height={w} horizontal />,
+    road.surface === 'dirt' && <DirtTexture key="texture-v" x={bendX - halfW} y={-halfW} width={w} height={halfL + halfW} />,
   );
 
   nodes.push(
-    <Line key="et" points={[-halfL, -halfW, bendX - halfW, -halfW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="eb" points={[-halfL, halfW, bendX - halfW, halfW]} stroke="#fff" strokeWidth={2} />,
-    <Line key="el" points={[bendX - halfW, halfW, bendX - halfW, halfL]} stroke="#fff" strokeWidth={2} />,
-    <Line key="er" points={[bendX + halfW, -halfW, bendX + halfW, halfL]} stroke="#fff" strokeWidth={2} />,
+    <Line key="et" points={[-halfL, -halfW, bendX - halfW, -halfW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="eb" points={[-halfL, halfW, bendX - halfW, halfW]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="el" points={[bendX - halfW, halfW, bendX - halfW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
+    <Line key="er" points={[bendX + halfW, -halfW, bendX + halfW, halfL]} stroke={roadLaneColor(road)} strokeWidth={2} />,
   );
 
   nodes.push(<HDivider key="hd" divider={road.divider} x0={-halfL} length={halfL + bendX - halfW} />);
   nodes.push(<VDivider key="vd" divider={road.divider} y0={-halfW} length={halfL + halfW} />);
+  nodes.push(<RoadFurniture key="furniture" road={road} width={w} length={road.length} />);
 
   return <>{nodes}</>;
 }
@@ -453,6 +497,9 @@ function RoadShape({ road }: { road: RoadConfig }) {
   const isSelected = selection?.id === road.id;
 
   const handleClick = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    const state = useEditorStore.getState();
+    if (state.pendingRoadType || state.pendingVehicleType || state.toolMode === 'trajectory') return;
+
     e.cancelBubble = true;
     setSelection({ type: 'road', id: road.id });
   }, [road.id, setSelection]);

@@ -7,17 +7,17 @@ import type {
 } from '../types';
 
 const VEHICLE_DEFAULTS: Record<VehicleType, { width: number; height: number; color: string; label: string }> = {
-  'car':           { width: 45, height: 25, color: '#3b82f6', label: 'A车' },
-  'suv':           { width: 50, height: 28, color: '#10b981', label: 'B车' },
-  'truck':         { width: 65, height: 30, color: '#f59e0b', label: 'C车' },
-  'bus':           { width: 70, height: 30, color: '#8b5cf6', label: 'D车' },
-  'construction':  { width: 55, height: 30, color: '#f97316', label: 'E车' },
-  'electric-bike': { width: 25, height: 12, color: '#06b6d4', label: 'F车' },
-  'motorcycle':    { width: 28, height: 12, color: '#ec4899', label: 'G车' },
-  'bicycle':       { width: 22, height: 10, color: '#84cc16', label: 'H车' },
-  'pedestrian':    { width: 12, height: 12, color: '#ef4444', label: '行人' },
-  'animal':        { width: 18, height: 14, color: '#a855f7', label: '动物' },
-  'obstacle':      { width: 20, height: 20, color: '#6b7280', label: '障碍物' },
+  'car':           { width: 28, height: 58, color: '#3b82f6', label: 'A车' },
+  'suv':           { width: 30, height: 60, color: '#10b981', label: 'B车' },
+  'truck':         { width: 34, height: 64, color: '#f59e0b', label: 'C车' },
+  'bus':           { width: 34, height: 88, color: '#8b5cf6', label: 'D车' },
+  'construction':  { width: 38, height: 82, color: '#f97316', label: 'E车' },
+  'electric-bike': { width: 18, height: 46, color: '#06b6d4', label: 'F车' },
+  'motorcycle':    { width: 22, height: 48, color: '#ec4899', label: 'G车' },
+  'bicycle':       { width: 18, height: 44, color: '#84cc16', label: 'H车' },
+  'pedestrian':    { width: 22, height: 34, color: '#ef4444', label: '行人' },
+  'animal':        { width: 34, height: 34, color: '#a855f7', label: '动物' },
+  'obstacle':      { width: 18, height: 32, color: '#6b7280', label: '障碍物' },
 };
 
 const ROAD_DEFAULTS: Record<RoadTemplate, { length: number }> = {
@@ -148,6 +148,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       divider: 'double-yellow',
       leftEdge: 'none',
       rightEdge: 'none',
+      surface: 'asphalt',
+      hasTrafficLights: false,
+      edgeSign: 'none',
       length: d.length,
     };
     set((s) => ({ roads: [...s.roads, road], pendingRoadType: null, toolMode: 'select' }));
@@ -221,6 +224,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       id, vehicleId,
       points: [{ x: vehicle?.x ?? 500, y: vehicle?.y ?? 400 }],
       style: 'solid', arrow: 'single',
+      motion: 'forward',
       lineWidth: 3,
       color: vehicle?.color ?? '#3b82f6',
     };
@@ -357,9 +361,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
   importProject: (data) => {
     set({
-      roads: data.roads,
+      roads: data.roads.map((r) => ({
+        ...r,
+        surface: r.surface ?? 'asphalt',
+        hasTrafficLights: r.hasTrafficLights ?? false,
+        edgeSign: r.edgeSign ?? 'none',
+      })),
       vehicles: data.vehicles,
-      trajectories: data.trajectories,
+      trajectories: data.trajectories.map((t) => ({
+        ...t,
+        motion: t.motion ?? 'forward',
+      })),
       texts: data.texts || [],
       markers: data.markers || [],
       canvasWidth: data.canvasWidth,

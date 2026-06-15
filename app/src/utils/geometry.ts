@@ -18,7 +18,7 @@ export function getPointOnPath(points: PathPoint[], t: number): { x: number; y: 
       const localT = segLen > 0 ? (targetLen - accumulated) / segLen : 0;
       const x = p0.x + (p1.x - p0.x) * localT;
       const y = p0.y + (p1.y - p0.y) * localT;
-      const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * (180 / Math.PI);
+      const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * (180 / Math.PI) + 90;
       return { x, y, angle };
     }
     accumulated += segLen;
@@ -29,7 +29,7 @@ export function getPointOnPath(points: PathPoint[], t: number): { x: number; y: 
   return {
     x: last.x,
     y: last.y,
-    angle: Math.atan2(last.y - prev.y, last.x - prev.x) * (180 / Math.PI),
+    angle: Math.atan2(last.y - prev.y, last.x - prev.x) * (180 / Math.PI) + 90,
   };
 }
 

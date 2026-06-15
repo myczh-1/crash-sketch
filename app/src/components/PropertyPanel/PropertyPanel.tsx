@@ -69,6 +69,10 @@ function RoadProperties({ road }: { road: RoadConfig }) {
       {isCrossLike(road.template) && (
         <NumberField label="车道数（纵）" value={road.crossLaneCount ?? road.laneCount} min={1} max={6} onChange={(v) => updateRoad(road.id, { crossLaneCount: v })} />
       )}
+      <SelectField label="路面类型" value={road.surface} options={[
+        { value: 'asphalt', label: '普通道路' },
+        { value: 'dirt', label: '农村土路' },
+      ]} onChange={(v) => updateRoad(road.id, { surface: v as RoadConfig['surface'] })} />
       <SelectField label="中央分隔" value={road.divider} options={[
         { value: 'none', label: '无' },
         { value: 'white-dashed', label: '白虚线' },
@@ -90,6 +94,14 @@ function RoadProperties({ road }: { road: RoadConfig }) {
         { value: 'fence', label: '栅栏' },
         { value: 'sidewalk', label: '人行道' },
       ]} onChange={(v) => updateRoad(road.id, { rightEdge: v as RoadConfig['rightEdge'] })} />
+      <SelectField label="红绿灯" value={road.hasTrafficLights ? 'yes' : 'no'} options={[
+        { value: 'no', label: '无' },
+        { value: 'yes', label: '有' },
+      ]} onChange={(v) => updateRoad(road.id, { hasTrafficLights: v === 'yes' })} />
+      <SelectField label="边缘标识" value={road.edgeSign} options={[
+        { value: 'none', label: '无' },
+        { value: 'yield', label: '让' },
+      ]} onChange={(v) => updateRoad(road.id, { edgeSign: v as RoadConfig['edgeSign'] })} />
       <NumberField label="旋转角度" value={road.rotation} min={0} max={359} onChange={(v) => updateRoad(road.id, { rotation: v })} />
       <NumberField label="长度" value={road.length} min={100} max={1200} step={10} onChange={(v) => updateRoad(road.id, { length: v })} />
       <div className="prop-actions">
@@ -106,12 +118,12 @@ function VehicleProperties({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <div className="prop-panel-content">
-      <h3>车辆属性</h3>
+      <h3>交通工具属性</h3>
       <div className="prop-field">
         <label>名称</label>
         <input type="text" value={vehicle.label} onChange={(e) => updateVehicle(vehicle.id, { label: e.target.value })} />
       </div>
-      <ColorField label="颜色" value={vehicle.color} onChange={(c) => updateVehicle(vehicle.id, { color: c })} />
+      <ColorField label="车身/轨迹颜色" value={vehicle.color} onChange={(c) => updateVehicle(vehicle.id, { color: c })} />
       <NumberField label="角度" value={vehicle.rotation} min={0} max={359} onChange={(v) => updateVehicle(vehicle.id, { rotation: v })} />
       <NumberField label="缩放" value={vehicle.scale} min={0.3} max={3} step={0.1} onChange={(v) => updateVehicle(vehicle.id, { scale: v })} />
       <div className="prop-actions">
@@ -138,6 +150,10 @@ function TrajectoryProperties({ trajectory }: { trajectory: Trajectory }) {
         { value: 'single', label: '单箭头' },
         { value: 'double', label: '双箭头' },
       ]} onChange={(v) => updateTrajectory(trajectory.id, { arrow: v as Trajectory['arrow'] })} />
+      <SelectField label="行驶方式" value={trajectory.motion} options={[
+        { value: 'forward', label: '前进' },
+        { value: 'reverse', label: '倒车' },
+      ]} onChange={(v) => updateTrajectory(trajectory.id, { motion: v as Trajectory['motion'] })} />
       <NumberField label="线宽" value={trajectory.lineWidth} min={1} max={10} onChange={(v) => updateTrajectory(trajectory.id, { lineWidth: v })} />
       <div className="prop-field"><label>路径点数: {trajectory.points.length}</label></div>
       <ColorField label="颜色" value={trajectory.color} onChange={(c) => updateTrajectory(trajectory.id, { color: c })} />
@@ -205,7 +221,7 @@ export function PropertyPanel() {
         <div className="prop-panel-content empty">
           <div className="prop-empty-icon">🎯</div>
           <p>选择对象查看属性</p>
-          <p className="prop-hint">点击画布上的道路、车辆或轨迹</p>
+          <p className="prop-hint">点击画布上的道路、交通工具或轨迹</p>
         </div>
       </div>
     );

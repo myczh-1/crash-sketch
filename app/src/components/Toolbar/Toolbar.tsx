@@ -4,7 +4,7 @@ import type { ToolMode, RoadTemplate, VehicleType } from '../../types';
 const TOOLS: { mode: ToolMode; icon: string; label: string }[] = [
   { mode: 'select', icon: '↖', label: '选择' },
   { mode: 'road', icon: '🛣', label: '道路' },
-  { mode: 'vehicle', icon: '🚗', label: '车辆' },
+  { mode: 'vehicle', icon: '🚗', label: '交通工具' },
   { mode: 'trajectory', icon: '✏️', label: '轨迹' },
   { mode: 'text', icon: 'A', label: '文字' },
   { mode: 'marker', icon: '📌', label: '标记' },
@@ -91,7 +91,7 @@ export function Toolbar() {
 
       {toolMode === 'vehicle' && (
         <div className="toolbar-section">
-          <div className="toolbar-title">车辆类型</div>
+          <div className="toolbar-title">交通工具类型</div>
           <div className="toolbar-hint">选择后点击画布放置</div>
           {VEHICLE_TYPES.map((v) => (
             <button
@@ -114,12 +114,12 @@ export function Toolbar() {
             onClick={handleTrajectoryClick}
             disabled={selection?.type !== 'vehicle'}
           >
-            为选中车辆创建轨迹
+            为选中交通工具创建轨迹
           </button>
           <div className="toolbar-hint">
             {selection?.type === 'vehicle'
               ? '点击画布添加路径点'
-              : '请先选择一个车辆'}
+              : '请先选择一个交通工具'}
           </div>
         </div>
       )}
