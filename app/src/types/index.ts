@@ -1,7 +1,12 @@
 // Road types
 export type RoadTemplate = 'straight' | 'cross' | 't-junction' | 'roundabout' | 'curve';
 export type LaneDirection = 'left' | 'straight' | 'right' | 'u-turn' | 'bus' | 'bike';
-export type DividerType = 'none' | 'single-yellow' | 'double-yellow' | 'green-belt' | 'guardrail';
+export type DividerType =
+  | 'none'
+  | 'white-dashed' | 'white-solid'
+  | 'single-yellow' | 'double-yellow'
+  | 'green-belt' | 'guardrail';
+export type EdgeType = 'none' | 'bike-lane' | 'fence' | 'sidewalk';
 
 export interface RoadConfig {
   id: string;
@@ -9,9 +14,11 @@ export interface RoadConfig {
   x: number;
   y: number;
   rotation: number;
-  laneCount: number;
+  laneCount: number;        // lanes per direction (horizontal for cross/T)
+  crossLaneCount?: number;  // vertical lanes for cross/T-junction (defaults to laneCount)
   divider: DividerType;
-  laneDirections: LaneDirection[];
+  leftEdge: EdgeType;       // left/top edge of road
+  rightEdge: EdgeType;      // right/bottom edge of road
   length: number;
 }
 

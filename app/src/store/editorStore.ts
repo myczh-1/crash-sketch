@@ -47,9 +47,15 @@ interface EditorState {
   selection: EditorSelection | null;
   setSelection: (sel: EditorSelection | null) => void;
 
+  // Pending placement state
+  pendingRoadType: RoadTemplate | null;
+  pendingVehicleType: VehicleType | null;
+  setPendingRoadType: (t: RoadTemplate | null) => void;
+  setPendingVehicleType: (t: VehicleType | null) => void;
+
   // Roads
   roads: RoadConfig[];
-  addRoad: (template: RoadTemplate) => string;
+  addRoad: (template: RoadTemplate, x?: number, y?: number) => string;
   updateRoad: (id: string, updates: Partial<RoadConfig>) => void;
   removeRoad: (id: string) => void;
 
@@ -112,28 +118,39 @@ interface EditorState {
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   toolMode: 'select',
-  setToolMode: (mode) => set({ toolMode: mode }),
+  setToolMode: (mode) => set({
+    toolMode: mode,
+    pendingRoadType: null,
+    pendingVehicleType: null,
+  }),
 
   selection: null,
   setSelection: (sel) => set({ selection: sel }),
 
+  pendingRoadType: null,
+  pendingVehicleType: null,
+  setPendingRoadType: (t) => set({ pendingRoadType: t, toolMode: 'road' }),
+  setPendingVehicleType: (t) => set({ pendingVehicleType: t, toolMode: 'vehicle' }),
+
   // Roads
   roads: [],
-  addRoad: (template) => {
+  addRoad: (template, x, y) => {
     const id = uuidv4();
     const d = ROAD_DEFAULTS[template];
     const count = get().roads.length;
     const road: RoadConfig = {
       id, template,
-      x: 500 + count * 30,
-      y: 400 + count * 30,
-      rotation: template === 'straight' || template === 'curve' ? 0 : 0,
+      x: x ?? 500 + count * 100,
+      y: y ?? 400 + count * 60,
+      rotation: 0,
       laneCount: 2,
+      crossLaneCount: 2,
       divider: 'double-yellow',
-      laneDirections: ['straight', 'straight'],
+      leftEdge: 'none',
+      rightEdge: 'none',
       length: d.length,
     };
-    set((s) => ({ roads: [...s.roads, road] }));
+    set((s) => ({ roads: [...s.roads, road], pendingRoadType: null, toolMode: 'select' }));
     return id;
   },
   updateRoad: (id, updates) => {
@@ -163,7 +180,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       color: d.color, label,
       width: d.width, height: d.height,
     };
-    set((s) => ({ vehicles: [...s.vehicles, vehicle] }));
+    set((s) => ({ vehicles: [...s.vehicles, vehicle], pendingVehicleType: null, toolMode: 'select' }));
     return id;
   },
   updateVehicle: (id, updates) => {

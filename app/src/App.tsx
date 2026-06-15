@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { EditorCanvas } from './components/Canvas/EditorCanvas';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { PropertyPanel } from './components/PropertyPanel/PropertyPanel';
@@ -9,10 +10,25 @@ import './App.css';
 function App() {
   const zoom = useEditorStore((s) => s.zoom);
   const setZoom = useEditorStore((s) => s.setZoom);
+  const setToolMode = useEditorStore((s) => s.setToolMode);
+
+  // Escape to cancel placement mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        useEditorStore.setState({
+          pendingRoadType: null,
+          pendingVehicleType: null,
+        });
+        setToolMode('select');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setToolMode]);
 
   return (
     <div className="app">
-      {/* Top bar */}
       <header className="top-bar">
         <div className="logo">
           <span className="logo-icon">💥</span>
@@ -29,16 +45,11 @@ function App() {
       </header>
 
       <div className="main-layout">
-        {/* Left toolbar */}
         <Toolbar />
-
-        {/* Center canvas */}
         <main className="canvas-area">
           <EditorCanvas />
           <AnimationControls />
         </main>
-
-        {/* Right properties */}
         <aside className="sidebar">
           <PropertyPanel />
         </aside>

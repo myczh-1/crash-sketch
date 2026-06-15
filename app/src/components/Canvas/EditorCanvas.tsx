@@ -39,6 +39,8 @@ export function EditorCanvas() {
   const removeTrajectory = useEditorStore((s) => s.removeTrajectory);
   const removeText = useEditorStore((s) => s.removeText);
   const removeMarker = useEditorStore((s) => s.removeMarker);
+  const pendingRoadType = useEditorStore((s) => s.pendingRoadType);
+  const pendingVehicleType = useEditorStore((s) => s.pendingVehicleType);
 
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
   const [isPanMode, setIsPanMode] = useState(false);
@@ -50,12 +52,9 @@ export function EditorCanvas() {
         e.preventDefault();
         setIsPanMode(true);
       }
-      // Delete/Backspace to remove selected object
       if ((e.key === 'Delete' || e.key === 'Backspace') && !e.repeat) {
-        // Skip if focus is in an input/textarea
         const tag = document.activeElement?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-
         const sel = useEditorStore.getState().selection;
         if (!sel) return;
         switch (sel.type) {
@@ -69,9 +68,7 @@ export function EditorCanvas() {
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space') {
-        setIsPanMode(false);
-      }
+      if (e.code === 'Space') setIsPanMode(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
@@ -148,21 +145,17 @@ export function EditorCanvas() {
 
   const handleWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
-    const scaleBy = 1.05;
-    setZoom(e.evt.deltaY > 0 ? zoom / scaleBy : zoom * scaleBy);
+    setZoom(e.evt.deltaY > 0 ? zoom / 1.05 : zoom * 1.05);
   }, [zoom, setZoom]);
 
-  // Persist stage position after drag
   const handleStageDragEnd = useCallback((e: Konva.KonvaEventObject<DragEvent>) => {
-    setPan(e.target.x(), e.target.y());
-  }, [setPan]);
+    // Only persist pan when we're actually in pan mode
+    if (isPanMode) {
+      setPan(e.target.x(), e.target.y());
+    }
+  }, [setPan, isPanMode]);
 
   const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-    const clickedOnEmpty = e.target === e.target.getStage();
-    if (clickedOnEmpty) {
-      setSelection(null);
-    }
-
     const stage = stageRef.current;
     if (!stage) return;
     const pointer = stage.getPointerPosition();
@@ -171,13 +164,28 @@ export function EditorCanvas() {
     const x = (pointer.x - panX) / zoom;
     const y = (pointer.y - panY) / zoom;
 
+    const clickedOnEmpty = e.target === e.target.getStage();
+
+    // If we have a pending road/vehicle type, place it on click
+    const state = useEditorStore.getState();
+
+    if (state.pendingRoadType) {
+      const id = addRoad(state.pendingRoadType, x, y);
+      setSelection({ type: 'road', id });
+      return;
+    }
+
+    if (state.pendingVehicleType) {
+      const id = addVehicle(state.pendingVehicleType, x, y);
+      setSelection({ type: 'vehicle', id });
+      return;
+    }
+
+    if (clickedOnEmpty) {
+      setSelection(null);
+    }
+
     switch (toolMode) {
-      case 'road':
-        addRoad('straight');
-        break;
-      case 'vehicle':
-        addVehicle('car', x, y);
-        break;
       case 'text':
         addText(x, y);
         break;
@@ -196,9 +204,15 @@ export function EditorCanvas() {
   }, [toolMode, addRoad, addVehicle, addText, addMarker, addTrajectory, addPathPoint, selection, setSelection, zoom, panX, panY]);
 
   const collisions = useEditorStore.getState().collisions;
+  const isPlacing = pendingRoadType !== null || pendingVehicleType !== null;
 
   return (
     <div ref={containerRef} className="editor-canvas-container">
+      {isPlacing && (
+        <div className="placement-hint">
+          点击画布放置{pendingRoadType ? '道路' : '车辆'}，按 Esc 取消
+        </div>
+      )}
       <Stage
         ref={stageRef}
         width={stageSize.width}

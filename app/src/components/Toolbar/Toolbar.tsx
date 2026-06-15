@@ -33,20 +33,20 @@ const VEHICLE_TYPES: { type: VehicleType; icon: string; label: string }[] = [
 export function Toolbar() {
   const toolMode = useEditorStore((s) => s.toolMode);
   const setToolMode = useEditorStore((s) => s.setToolMode);
-  const addRoad = useEditorStore((s) => s.addRoad);
-  const addVehicle = useEditorStore((s) => s.addVehicle);
+  const setPendingRoadType = useEditorStore((s) => s.setPendingRoadType);
+  const setPendingVehicleType = useEditorStore((s) => s.setPendingVehicleType);
+  const pendingRoadType = useEditorStore((s) => s.pendingRoadType);
+  const pendingVehicleType = useEditorStore((s) => s.pendingVehicleType);
   const selection = useEditorStore((s) => s.selection);
   const addTrajectory = useEditorStore((s) => s.addTrajectory);
   const setSelection = useEditorStore((s) => s.setSelection);
 
   const handleRoadClick = (template: RoadTemplate) => {
-    const id = addRoad(template);
-    setSelection({ type: 'road', id });
+    setPendingRoadType(template);
   };
 
   const handleVehicleClick = (type: VehicleType) => {
-    const id = addVehicle(type);
-    setSelection({ type: 'vehicle', id });
+    setPendingVehicleType(type);
   };
 
   const handleTrajectoryClick = () => {
@@ -76,10 +76,11 @@ export function Toolbar() {
       {toolMode === 'road' && (
         <div className="toolbar-section">
           <div className="toolbar-title">路口模板</div>
+          <div className="toolbar-hint">选择后点击画布放置</div>
           {ROAD_TEMPLATES.map((r) => (
             <button
               key={r.template}
-              className="toolbar-btn sub"
+              className={`toolbar-btn sub ${pendingRoadType === r.template ? 'active' : ''}`}
               onClick={() => handleRoadClick(r.template)}
             >
               {r.label}
@@ -91,10 +92,11 @@ export function Toolbar() {
       {toolMode === 'vehicle' && (
         <div className="toolbar-section">
           <div className="toolbar-title">车辆类型</div>
+          <div className="toolbar-hint">选择后点击画布放置</div>
           {VEHICLE_TYPES.map((v) => (
             <button
               key={v.type}
-              className="toolbar-btn sub"
+              className={`toolbar-btn sub ${pendingVehicleType === v.type ? 'active' : ''}`}
               onClick={() => handleVehicleClick(v.type)}
             >
               <span>{v.icon}</span>

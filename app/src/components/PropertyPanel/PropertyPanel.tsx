@@ -49,6 +49,8 @@ function ColorField({ label, value, onChange }: {
   );
 }
 
+const isCrossLike = (t: string) => t === 'cross' || t === 't-junction';
+
 function RoadProperties({ road }: { road: RoadConfig }) {
   const updateRoad = useEditorStore((s) => s.updateRoad);
   const removeRoad = useEditorStore((s) => s.removeRoad);
@@ -63,14 +65,31 @@ function RoadProperties({ road }: { road: RoadConfig }) {
         { value: 'roundabout', label: '环岛' },
         { value: 'curve', label: '弯道' },
       ]} onChange={(v) => updateRoad(road.id, { template: v as RoadConfig['template'] })} />
-      <NumberField label="车道数" value={road.laneCount} min={1} max={6} onChange={(v) => updateRoad(road.id, { laneCount: v })} />
-      <SelectField label="中央隔离" value={road.divider} options={[
+      <NumberField label="车道数（横）" value={road.laneCount} min={1} max={6} onChange={(v) => updateRoad(road.id, { laneCount: v })} />
+      {isCrossLike(road.template) && (
+        <NumberField label="车道数（纵）" value={road.crossLaneCount ?? road.laneCount} min={1} max={6} onChange={(v) => updateRoad(road.id, { crossLaneCount: v })} />
+      )}
+      <SelectField label="中央分隔" value={road.divider} options={[
         { value: 'none', label: '无' },
+        { value: 'white-dashed', label: '白虚线' },
+        { value: 'white-solid', label: '白实线' },
         { value: 'single-yellow', label: '单黄线' },
         { value: 'double-yellow', label: '双黄线' },
         { value: 'green-belt', label: '绿化带' },
         { value: 'guardrail', label: '护栏' },
       ]} onChange={(v) => updateRoad(road.id, { divider: v as RoadConfig['divider'] })} />
+      <SelectField label="左侧边缘" value={road.leftEdge} options={[
+        { value: 'none', label: '无' },
+        { value: 'bike-lane', label: '非机动车道' },
+        { value: 'fence', label: '栅栏' },
+        { value: 'sidewalk', label: '人行道' },
+      ]} onChange={(v) => updateRoad(road.id, { leftEdge: v as RoadConfig['leftEdge'] })} />
+      <SelectField label="右侧边缘" value={road.rightEdge} options={[
+        { value: 'none', label: '无' },
+        { value: 'bike-lane', label: '非机动车道' },
+        { value: 'fence', label: '栅栏' },
+        { value: 'sidewalk', label: '人行道' },
+      ]} onChange={(v) => updateRoad(road.id, { rightEdge: v as RoadConfig['rightEdge'] })} />
       <NumberField label="旋转角度" value={road.rotation} min={0} max={359} onChange={(v) => updateRoad(road.id, { rotation: v })} />
       <NumberField label="长度" value={road.length} min={100} max={1200} step={10} onChange={(v) => updateRoad(road.id, { length: v })} />
       <div className="prop-actions">
