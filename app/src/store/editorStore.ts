@@ -20,10 +20,12 @@ const VEHICLE_DEFAULTS: Record<VehicleType, { width: number; height: number; col
   'obstacle':      { width: 20, height: 20, color: '#6b7280', label: '障碍物' },
 };
 
-const ROAD_DEFAULTS: Record<RoadTemplate, { width: number; length: number }> = {
-  'straight':   { width: 120, length: 500 },
-  'cross':      { width: 120, length: 500 },
-  't-junction': { width: 120, length: 500 },
+const ROAD_DEFAULTS: Record<RoadTemplate, { length: number }> = {
+  'straight':   { length: 500 },
+  'cross':      { length: 500 },
+  't-junction': { length: 500 },
+  'roundabout': { length: 360 },
+  'curve':      { length: 460 },
 };
 
 function nextVehicleLabel(type: VehicleType, existing: string[]): string {
@@ -120,14 +122,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   addRoad: (template) => {
     const id = uuidv4();
     const d = ROAD_DEFAULTS[template];
+    const count = get().roads.length;
     const road: RoadConfig = {
       id, template,
-      x: 500, y: 400,
-      rotation: 0,
+      x: 500 + count * 30,
+      y: 400 + count * 30,
+      rotation: template === 'straight' || template === 'curve' ? 0 : 0,
       laneCount: 2,
       divider: 'double-yellow',
       laneDirections: ['straight', 'straight'],
-      width: d.width,
       length: d.length,
     };
     set((s) => ({ roads: [...s.roads, road] }));

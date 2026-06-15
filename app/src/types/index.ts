@@ -1,5 +1,5 @@
 // Road types
-export type RoadTemplate = 'straight' | 'cross' | 't-junction';
+export type RoadTemplate = 'straight' | 'cross' | 't-junction' | 'roundabout' | 'curve';
 export type LaneDirection = 'left' | 'straight' | 'right' | 'u-turn' | 'bus' | 'bike';
 export type DividerType = 'none' | 'single-yellow' | 'double-yellow' | 'green-belt' | 'guardrail';
 
@@ -12,7 +12,6 @@ export interface RoadConfig {
   laneCount: number;
   divider: DividerType;
   laneDirections: LaneDirection[];
-  width: number;
   length: number;
 }
 

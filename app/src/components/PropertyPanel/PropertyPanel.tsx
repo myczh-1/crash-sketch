@@ -51,6 +51,8 @@ function ColorField({ label, value, onChange }: {
 
 function RoadProperties({ road }: { road: RoadConfig }) {
   const updateRoad = useEditorStore((s) => s.updateRoad);
+  const removeRoad = useEditorStore((s) => s.removeRoad);
+  const setSelection = useEditorStore((s) => s.setSelection);
   return (
     <div className="prop-panel-content">
       <h3>道路属性</h3>
@@ -58,6 +60,8 @@ function RoadProperties({ road }: { road: RoadConfig }) {
         { value: 'straight', label: '直路' },
         { value: 'cross', label: '十字路口' },
         { value: 't-junction', label: '丁字路口' },
+        { value: 'roundabout', label: '环岛' },
+        { value: 'curve', label: '弯道' },
       ]} onChange={(v) => updateRoad(road.id, { template: v as RoadConfig['template'] })} />
       <NumberField label="车道数" value={road.laneCount} min={1} max={6} onChange={(v) => updateRoad(road.id, { laneCount: v })} />
       <SelectField label="中央隔离" value={road.divider} options={[
@@ -68,8 +72,10 @@ function RoadProperties({ road }: { road: RoadConfig }) {
         { value: 'guardrail', label: '护栏' },
       ]} onChange={(v) => updateRoad(road.id, { divider: v as RoadConfig['divider'] })} />
       <NumberField label="旋转角度" value={road.rotation} min={0} max={359} onChange={(v) => updateRoad(road.id, { rotation: v })} />
-      <NumberField label="宽度" value={road.width} min={60} max={600} step={10} onChange={(v) => updateRoad(road.id, { width: v })} />
       <NumberField label="长度" value={road.length} min={100} max={1200} step={10} onChange={(v) => updateRoad(road.id, { length: v })} />
+      <div className="prop-actions">
+        <button className="btn btn-danger" onClick={() => { removeRoad(road.id); setSelection(null); }}>删除道路</button>
+      </div>
     </div>
   );
 }

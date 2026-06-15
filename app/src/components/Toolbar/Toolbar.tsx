@@ -14,6 +14,8 @@ const ROAD_TEMPLATES: { template: RoadTemplate; label: string }[] = [
   { template: 'straight', label: '直路' },
   { template: 'cross', label: '十字路口' },
   { template: 't-junction', label: '丁字路口' },
+  { template: 'roundabout', label: '环岛' },
+  { template: 'curve', label: '弯道' },
 ];
 
 const VEHICLE_TYPES: { type: VehicleType; icon: string; label: string }[] = [
@@ -119,6 +121,13 @@ export function Toolbar() {
           </div>
         </div>
       )}
+
+      <div className="toolbar-section" style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
+        <div className="toolbar-title">快捷键</div>
+        <div className="toolbar-hint">空格: 拖动画布</div>
+        <div className="toolbar-hint">Delete: 删除选中</div>
+        <div className="toolbar-hint">滚轮: 缩放</div>
+      </div>
     </div>
   );
 }

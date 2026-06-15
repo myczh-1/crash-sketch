@@ -19,6 +19,7 @@ export function EditorCanvas() {
   const panX = useEditorStore((s) => s.panX);
   const panY = useEditorStore((s) => s.panY);
   const setZoom = useEditorStore((s) => s.setZoom);
+  const setPan = useEditorStore((s) => s.setPan);
   const setSelection = useEditorStore((s) => s.setSelection);
   const addRoad = useEditorStore((s) => s.addRoad);
   const addVehicle = useEditorStore((s) => s.addVehicle);
@@ -33,8 +34,52 @@ export function EditorCanvas() {
   const setAnimationProgress = useEditorStore((s) => s.setAnimationProgress);
   const addCollision = useEditorStore((s) => s.addCollision);
   const updateVehicle = useEditorStore((s) => s.updateVehicle);
+  const removeRoad = useEditorStore((s) => s.removeRoad);
+  const removeVehicle = useEditorStore((s) => s.removeVehicle);
+  const removeTrajectory = useEditorStore((s) => s.removeTrajectory);
+  const removeText = useEditorStore((s) => s.removeText);
+  const removeMarker = useEditorStore((s) => s.removeMarker);
 
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
+  const [isPanMode, setIsPanMode] = useState(false);
+
+  // Space key for pan mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        setIsPanMode(true);
+      }
+      // Delete/Backspace to remove selected object
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !e.repeat) {
+        // Skip if focus is in an input/textarea
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+        const sel = useEditorStore.getState().selection;
+        if (!sel) return;
+        switch (sel.type) {
+          case 'road': removeRoad(sel.id); break;
+          case 'vehicle': removeVehicle(sel.id); break;
+          case 'trajectory': removeTrajectory(sel.id); break;
+          case 'text': removeText(sel.id); break;
+          case 'marker': removeMarker(sel.id); break;
+        }
+        setSelection(null);
+      }
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setIsPanMode(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [removeRoad, removeVehicle, removeTrajectory, removeText, removeMarker, setSelection]);
 
   useEffect(() => {
     const updateSize = () => {
@@ -66,19 +111,13 @@ export function EditorCanvas() {
       const t = Math.min(elapsed / duration, 1);
       setAnimationProgress(t);
 
-      // Move vehicles along their trajectories
       const state = useEditorStore.getState();
       for (const traj of state.trajectories) {
         if (traj.points.length < 2) continue;
         const pos = getPointOnPath(traj.points, t);
-        updateVehicle(traj.vehicleId, {
-          x: pos.x,
-          y: pos.y,
-          rotation: pos.angle,
-        });
+        updateVehicle(traj.vehicleId, { x: pos.x, y: pos.y, rotation: pos.angle });
       }
 
-      // Check collisions
       const vehs = useEditorStore.getState().vehicles;
       for (let i = 0; i < vehs.length; i++) {
         for (let j = i + 1; j < vehs.length; j++) {
@@ -88,13 +127,7 @@ export function EditorCanvas() {
             a.x, a.y, a.width * a.scale, a.height * a.scale, a.rotation,
             b.x, b.y, b.width * b.scale, b.height * b.scale, b.rotation,
           )) {
-            addCollision({
-              vehicleAId: a.id,
-              vehicleBId: b.id,
-              x: (a.x + b.x) / 2,
-              y: (a.y + b.y) / 2,
-              time: t,
-            });
+            addCollision({ vehicleAId: a.id, vehicleBId: b.id, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, time: t });
             setAnimationState('paused');
             return;
           }
@@ -116,9 +149,13 @@ export function EditorCanvas() {
   const handleWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
     const scaleBy = 1.05;
-    const newZoom = e.evt.deltaY > 0 ? zoom / scaleBy : zoom * scaleBy;
-    setZoom(newZoom);
+    setZoom(e.evt.deltaY > 0 ? zoom / scaleBy : zoom * scaleBy);
   }, [zoom, setZoom]);
+
+  // Persist stage position after drag
+  const handleStageDragEnd = useCallback((e: Konva.KonvaEventObject<DragEvent>) => {
+    setPan(e.target.x(), e.target.y());
+  }, [setPan]);
 
   const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const clickedOnEmpty = e.target === e.target.getStage();
@@ -128,7 +165,6 @@ export function EditorCanvas() {
 
     const stage = stageRef.current;
     if (!stage) return;
-
     const pointer = stage.getPointerPosition();
     if (!pointer) return;
 
@@ -174,7 +210,8 @@ export function EditorCanvas() {
         onWheel={handleWheel}
         onClick={handleStageClick}
         onTap={handleStageClick}
-        draggable={toolMode === 'select'}
+        draggable={isPanMode}
+        onDragEnd={handleStageDragEnd}
       >
         <Layer>
           <CanvasGrid width={2000} height={2000} />
